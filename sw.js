@@ -1,5 +1,5 @@
 /* Bord'O — service worker minimal (coquille hors-ligne) */
-const CACHE = "bordo-v4";
+const CACHE = "bordo-v5";
 const SHELL = ["./index.html", "./manifest.json"];
 
 self.addEventListener("install", e => {
