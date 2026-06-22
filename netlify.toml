@@ -1,0 +1,21 @@
+# Déploiement Netlify — PWA Bord'O
+[build]
+  command = "bash build.sh"
+  publish = "dist"
+
+# Le service worker ne doit jamais rester en cache long : sinon les mises à jour
+# (nouveau thème, nouvelles fonctionnalités) ne se propagent pas aux visiteurs.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/manifest.json"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/og-image.png"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"

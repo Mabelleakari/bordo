@@ -1,0 +1,21 @@
+{
+  "name": "Bord'O · Fontaines de Bordeaux",
+  "short_name": "Bord'O",
+  "description": "Trouvez les fontaines et points d'eau de Bordeaux, leur état, et la plus proche de vous.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6efe1",
+  "theme_color": "#6e2031",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%236e2031'/%3E%3Ctext x='96' y='134' font-family='Georgia,serif' font-weight='700' font-size='120' text-anchor='middle' fill='%23c79a3e'%3EB%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%236e2031'/%3E%3Ctext x='256' y='358' font-family='Georgia,serif' font-weight='700' font-size='320' text-anchor='middle' fill='%23c79a3e'%3EB%3C/text%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

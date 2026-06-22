@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#6e2031">
+<title>Bord'O · Fontaines de Bordeaux</title>
+<meta name="description" content="Bord'O — trouvez les fontaines et points d'eau de Bordeaux, leur état et la plus proche de vous.">
+
+<!-- Open Graph / réseaux sociaux. Chemins relatifs : résolus sur le domaine de déploiement. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Bord'O">
+<meta property="og:title" content="Bord'O · Fontaines de Bordeaux">
+<meta property="og:description" content="Trouvez les fontaines et points d'eau de Bordeaux, leur état et la plus proche de vous.">
+<meta property="og:image" content="og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bord'O · Fontaines de Bordeaux">
+<meta name="twitter:description" content="Trouvez les fontaines et points d'eau de Bordeaux, leur état et la plus proche de vous.">
+<meta name="twitter:image" content="og-image.png">
+
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.png" sizes="64x64" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+
+<style>
+  :root {
+    /* Bord'O — palette « Vendanges » : vin, vigne, or, crème */
+    --vin: #6e2031;          /* rouge Bordeaux / vin */
+    --vin-fonce: #511724;    /* lie de vin */
+    --vigne: #3f7d4e;        /* vert de vigne */
+    --or: #c79a3e;           /* or des vendanges */
+    --creme: #f6efe1;        /* crème (fond) */
+    --creme-fonce: #ece2cd;  /* crème soutenue */
+
+    /* Variables historiques remappées sur la nouvelle marque */
+    --eau-profonde: var(--vin);
+    --eau: var(--vigne);
+    --eau-claire: var(--creme-fonce);
+    --ciel: var(--creme);
+    --corail: #bd3b2d;       /* rouge « hors service » */
+    --ambre: var(--or);
+    --vert: var(--vigne);
+    --gris: #8a7a6e;         /* gris chaud */
+    --encre: #2b1b1f;        /* encre brun-vin */
+    --blanc: #ffffff;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body { height: 100%; overscroll-behavior: none; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--encre);
+    background: var(--ciel);
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  /* ---- Header ---- */
+  header {
+    background: var(--eau-profonde);
+    color: var(--blanc);
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 10px rgba(81,23,36,0.30);
+    z-index: 1000;
+  }
+  header .wordmark {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1;
+  }
+  header .wordmark .grape {
+    color: var(--or);
+    font-size: 16px;
+    vertical-align: middle;
+    padding: 0 1px;
+  }
+  header .tagline {
+    display: block;
+    font-weight: 400;
+    opacity: 0.8;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-top: 3px;
+    color: var(--eau-claire);
+  }
+
+  /* ---- Map ---- */
+  #map { flex: 1; width: 100%; z-index: 1; background: var(--eau-claire); }
+
+  /* ---- Heat banner ---- */
+  #heatBanner {
+    background: linear-gradient(90deg, var(--corail), var(--ambre));
+    color: var(--blanc);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 9px 18px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  #heatBanner.show { display: flex; }
+
+  /* ---- Floating controls ---- */
+  .fab {
+    position: absolute;
+    right: 14px;
+    z-index: 900;
+    width: 52px; height: 52px;
+    border-radius: 16px;
+    border: none;
+    background: var(--blanc);
+    color: var(--eau-profonde);
+    font-size: 22px;
+    box-shadow: 0 4px 16px rgba(16,42,54,0.22);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: transform .12s ease;
+  }
+  .fab:active { transform: scale(0.92); }
+  #locateBtn { bottom: 150px; }
+  #nearestBtn {
+    bottom: 92px;
+    width: auto; padding: 0 16px; gap: 8px;
+    font-size: 14px; font-weight: 700;
+    background: var(--eau);
+    color: var(--blanc);
+  }
+
+  /* ---- Legend ---- */
+  .legend {
+    background: var(--blanc);
+    padding: 10px 12px;
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgba(16,42,54,0.15);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .legend .row { display: flex; align-items: center; gap: 7px; }
+  .legend .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; border: 2px solid var(--blanc); box-shadow: 0 0 0 1px rgba(0,0,0,0.1);}
+
+  .dot-ok   { background: var(--vert); }
+  .dot-ko   { background: var(--corail); }
+  .dot-unk  { background: var(--gris); }
+  .dot-np   { background: var(--ambre); }
+
+  /* ---- Status bar ---- */
+  #status {
+    background: var(--eau-profonde);
+    color: var(--eau-claire);
+    font-size: 12px;
+    padding: 7px 18px;
+    text-align: center;
+    min-height: 30px;
+  }
+  #status b { color: var(--blanc); }
+
+  /* ---- Popup ---- */
+  .pop h3 { font-size: 15px; color: var(--eau-profonde); margin-bottom: 4px; }
+  .pop .meta { font-size: 12px; color: var(--gris); margin-bottom: 2px; }
+  .pop .tag {
+    display: inline-block; font-size: 11px; font-weight: 700;
+    padding: 2px 8px; border-radius: 20px; margin: 4px 0;
+    color: var(--blanc);
+  }
+  .tag-ok { background: var(--vert); }
+  .tag-ko { background: var(--corail); }
+  .tag-unk { background: var(--gris); }
+  .tag-np { background: var(--ambre); }
+
+  .leaflet-popup-content-wrapper { border-radius: 14px; }
+  .leaflet-popup-content { margin: 14px 16px; }
+
+  /* user marker pulse */
+  .me-marker { background: var(--eau); border: 3px solid var(--blanc); border-radius: 50%; width: 18px; height: 18px; box-shadow: 0 0 0 0 rgba(63,125,78,0.5); animation: pulse 2s infinite; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(63,125,78,0.5); }
+    70% { box-shadow: 0 0 0 16px rgba(63,125,78,0); }
+    100% { box-shadow: 0 0 0 0 rgba(63,125,78,0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .me-marker { animation: none; }
+    .fab { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1 class="wordmark">Bord<span class="grape">&bull;</span>O</h1>
+    <span class="tagline">Fontaines &amp; points d'eau · Bordeaux</span>
+  </div>
+</header>
+
+<div id="heatBanner">
+  🌡️ <span id="heatText">Forte chaleur — pensez à vous hydrater régulièrement</span>
+</div>
+
+<div id="map"></div>
+
+<button id="locateBtn" class="fab" title="Me localiser">📍</button>
+<button id="nearestBtn" class="fab" title="Fontaine la plus proche">💧 La plus proche</button>
+
+<div id="status">Chargement des fontaines…</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+/* ============================================================
+   Bord'O — carte des fontaines de Bordeaux
+   Données : Bordeaux Métropole Open Data (Opendatasoft)
+   dataset: bor_fontaines_eau_potable  —  licence Open Data
+   ============================================================ */
+
+const DATASET = "bor_fontaines_eau_potable";
+const BASE = "https://opendata.bordeaux-metropole.fr/api/explore/v2.1/catalog/datasets/" + DATASET;
+const GEOJSON_URL = BASE + "/exports/geojson?limit=-1";
+const BORDEAUX = [44.8378, -0.5792];
+
+const map = L.map("map", { zoomControl: true }).setView(BORDEAUX, 13);
+L.control.zoom({ position: "topleft" }); // default; keep simple
+
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap · Données fontaines : Bordeaux Métropole Open Data'
+}).addTo(map);
+
+// Legend
+const legend = L.control({ position: "bottomleft" });
+legend.onAdd = function () {
+  const d = L.DomUtil.create("div", "legend");
+  d.innerHTML = `
+    <div class="row"><span class="dot dot-ok"></span> En service</div>
+    <div class="row"><span class="dot dot-ko"></span> Hors service</div>
+    <div class="row"><span class="dot dot-np"></span> Non potable</div>
+    <div class="row"><span class="dot dot-unk"></span> État inconnu</div>`;
+  return d;
+};
+legend.addTo(map);
+
+const statusEl = document.getElementById("status");
+function setStatus(html) { statusEl.innerHTML = html; }
+
+/* ---------- Field mapping ----------
+   Champs confirmés du dataset Bordeaux Métropole « bor_fontaines_eau_potable »
+   (nom_fontaine, modele_fontaine, etat, adresse, hivernage…). On garde quelques
+   alias en repli au cas où le schéma évoluerait. */
+const FIELD_GUESSES = {
+  nom:     ["nom_fontaine", "nom", "libelle", "denomination", "lieu"],
+  modele:  ["modele_fontaine", "modele", "type_fontaine", "type"],
+  etat:    ["etat", "etat_fonctionnement", "statut", "fonctionnement"],
+  adresse: ["adresse", "voie", "localisation"],
+  potable: ["potable", "eau_potable", "potabilite"]
+};
+
+function pick(props, guesses) {
+  const keys = Object.keys(props);
+  for (const g of guesses) {
+    const hit = keys.find(k => k.toLowerCase() === g.toLowerCase());
+    if (hit && props[hit] != null && props[hit] !== "") return props[hit];
+  }
+  return null;
+}
+
+/* Classe l'état d'une fontaine -> ok | ko | np | unk */
+function classify(props) {
+  const potable = (pick(props, FIELD_GUESSES.potable) || "").toString().toLowerCase();
+  const modele = (pick(props, FIELD_GUESSES.modele) || "").toString().toLowerCase();
+  if (potable.includes("non") || modele.includes("non potable") || modele.includes("non-potable"))
+    return "np";
+
+  const etat = (pick(props, FIELD_GUESSES.etat) || "").toString().toLowerCase();
+  if (!etat) return "unk";
+  if (/(hors|panne|ferm|arr[eê]t|hs|non|coup)/.test(etat)) return "ko";
+  if (/(service|march|ok|fonctionne|actif|bon|op[eé]rationnel|disponible)/.test(etat)) return "ok";
+  return "unk";
+}
+
+const COLORS = { ok: "#3f7d4e", ko: "#bd3b2d", np: "#c79a3e", unk: "#8a7a6e" };
+const LABELS = {
+  ok:  ['En service', 'tag-ok'],
+  ko:  ['Hors service', 'tag-ko'],
+  np:  ['Non potable', 'tag-np'],
+  unk: ['État inconnu', 'tag-unk']
+};
+
+/* ---------- Render ---------- */
+let fountains = [];   // { id, lat, lng, props, cls, marker }
+let userLatLng = null;
+let meMarker = null;
+
+function makeIcon(cls) {
+  const color = COLORS[cls];
+  const svg = `<svg width="22" height="22" viewBox="0 0 22 22" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="11" cy="11" r="6" fill="${color}" stroke="#fff" stroke-width="2"/></svg>`;
+  return L.divIcon({
+    html: svg, className: "", iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -10]
+  });
+}
+
+function popupHtml(f) {
+  const [label, tagClass] = LABELS[f.cls];
+  const nom = pick(f.props, FIELD_GUESSES.nom) || "Fontaine";
+  const modele = pick(f.props, FIELD_GUESSES.modele);
+  const adresse = pick(f.props, FIELD_GUESSES.adresse);
+  const dist = userLatLng ? ` · ${fmtDist(distance(userLatLng, [f.lat, f.lng]))}` : "";
+  return `<div class="pop">
+    <h3>${esc(nom)}</h3>
+    ${adresse ? `<div class="meta">${esc(adresse)}</div>` : ""}
+    ${modele ? `<div class="meta">Modèle : ${esc(modele)}</div>` : ""}
+    <div class="meta">Coord. ${f.lat.toFixed(5)}, ${f.lng.toFixed(5)}${dist}</div>
+    <span class="tag ${tagClass}">${label}</span>
+  </div>`;
+}
+
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c])); }
+
+function bindPopup(f) {
+  f.marker.bindPopup(() => popupHtml(f));
+}
+
+/* ---------- Geometry ---------- */
+function distance(a, b) { // haversine, meters
+  const R = 6371000, toR = Math.PI / 180;
+  const dLat = (b[0]-a[0])*toR, dLng = (b[1]-a[1])*toR;
+  const la1 = a[0]*toR, la2 = b[0]*toR;
+  const h = Math.sin(dLat/2)**2 + Math.cos(la1)*Math.cos(la2)*Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function fmtDist(m) { return m < 1000 ? `${Math.round(m)} m` : `${(m/1000).toFixed(1)} km`; }
+
+function updateStatus() {
+  const total = fountains.length;
+  setStatus(`<b>${total}</b> fontaines &amp; points d'eau · Bordeaux Métropole`);
+}
+
+/* ---------- Locate me ---------- */
+function locateMe(then) {
+  if (!navigator.geolocation) { setStatus("Géolocalisation indisponible sur cet appareil."); return; }
+  setStatus("Localisation en cours…");
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      userLatLng = [pos.coords.latitude, pos.coords.longitude];
+      if (meMarker) meMarker.remove();
+      meMarker = L.marker(userLatLng, { icon: L.divIcon({ className: "", html: '<div class="me-marker"></div>', iconSize:[18,18], iconAnchor:[9,9] }) }).addTo(map);
+      updateStatus();
+      if (then) then(); else { map.setView(userLatLng, 15); }
+    },
+    () => setStatus("Localisation refusée. Activez-la pour trouver la fontaine la plus proche."),
+    { enableHighAccuracy: true, timeout: 8000 }
+  );
+}
+
+function goNearest() {
+  const find = () => {
+    const usable = fountains.filter(f => f.cls === "ok");
+    const pool = usable.length ? usable : fountains;
+    let best = null, bestD = Infinity;
+    for (const f of pool) {
+      const d = distance(userLatLng, [f.lat, f.lng]);
+      if (d < bestD) { bestD = d; best = f; }
+    }
+    if (best) {
+      map.setView([best.lat, best.lng], 17);
+      best.marker.openPopup();
+      setStatus(`Fontaine en service la plus proche : <b>${fmtDist(bestD)}</b>`);
+    }
+  };
+  if (userLatLng) find(); else locateMe(find);
+}
+
+document.getElementById("locateBtn").addEventListener("click", () => locateMe());
+document.getElementById("nearestBtn").addEventListener("click", goNearest);
+
+/* ---------- Heat banner (Open-Meteo, no key) ---------- */
+async function checkHeat() {
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${BORDEAUX[0]}&longitude=${BORDEAUX[1]}&current=temperature_2m`);
+    const j = await r.json();
+    const t = j?.current?.temperature_2m;
+    if (typeof t === "number" && t >= 30) {
+      document.getElementById("heatText").textContent =
+        `🌡️ ${Math.round(t)}°C à Bordeaux — hydratez-vous et repérez les points d'eau`;
+      document.getElementById("heatBanner").classList.add("show");
+      map.invalidateSize();
+    }
+  } catch {}
+}
+
+/* ---------- Load data ---------- */
+async function load() {
+  try {
+    const r = await fetch(GEOJSON_URL);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const gj = await r.json();
+    const feats = gj.features || [];
+    const layer = L.featureGroup();
+
+    feats.forEach((ft, i) => {
+      const g = ft.geometry;
+      if (!g) return;
+      let lat, lng;
+      if (g.type === "Point") { [lng, lat] = g.coordinates; }
+      else return;
+      if (typeof lat !== "number" || typeof lng !== "number") return;
+
+      const props = ft.properties || {};
+      const cls = classify(props);
+      const marker = L.marker([lat, lng], { icon: makeIcon(cls) });
+      const f = { id: String(i), lat, lng, props, cls, marker };
+      bindPopup(f);
+      marker.addTo(layer);
+      fountains.push(f);
+    });
+
+    layer.addTo(map);
+    if (fountains.length) map.fitBounds(layer.getBounds().pad(0.05));
+    updateStatus();
+  } catch (e) {
+    setStatus(`⚠ Impossible de charger les données (${esc(e.message)}). Vérifiez le nom du dataset / la connexion.`);
+    console.error(e);
+  }
+}
+
+load();
+checkHeat();
+
+/* ---------- PWA service worker (optional offline shell) ---------- */
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Build de déploiement
+dist/
+
+# App React Native — hors de ce dépôt (PWA uniquement)
+app/
+
+# Design & fichiers locaux / temporaires
+Bordo.pdf
+.claude/
+_*.png
+run-project.txt
+.DS_Store
